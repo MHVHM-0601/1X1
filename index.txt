@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Malfolgen-Abenteuer (1–10)</title>
+
+<style>
+body{margin:0;font-family:system-ui,Arial;background:#f6f7fb}
+.wrap{max-width:1000px;margin:auto;padding:16px}
+.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 10px 25px rgba(0,0,0,.08)}
+h1{margin:0}
+.grid{display:grid;gap:12px;grid-template-columns:1.2fr .8fr}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+
+.big{font-size:2.2rem;font-weight:900;margin:14px 0}
+button{padding:10px 14px;border-radius:14px;border:0;background:#2f6fed;color:#fff;font-size:1rem}
+button.secondary{background:#eef2ff;color:#1b2a6b;border:1px solid #d6dcff}
+button.danger{background:#ef4444}
+button:disabled{opacity:.6}
+
+input,select{padding:10px;border-radius:12px;border:1px solid #ccc;font-size:1rem}
+
+.pill{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:999px;background:#f1f5f9;border:1px solid #e5eaf3}
+.msg{margin-top:10px;padding:10px;border-radius:12px}
+.ok{background:#f0fdf4;border:1px solid #bbf7d0}
+.bad{background:#fef2f2;border:1px solid #fecaca}
+
+.progress{height:14px;background:#eef2ff;border-radius:999px;border:1px solid #d6dcff;overflow:hidden}
+.progress div{height:100%;background:#2f6fed;width:0%}
+</style>
+</head>
+
+<body>
+<div class="wrap">
+<div class="card">
+<h1>🧮 Malfolgen-Abenteuer (1–10)</h1>
+<p>Rechne die Malfolgen von <b>1 bis 10</b>, sammle Punkte, steige Level auf und hol dir eine Urkunde 🏆</p>
+
+<div class="grid">
+
+<!-- SPIEL -->
+<div class="card" style="background:#fbfcff">
+<div class="pill">⭐ Level <b id="level">1</b></div>
+<div class="pill">✨ Punkte <b id="points">0</b></div>
+<div class="pill">🔥 Serie <b id="streak">0</b></div>
+<div class="pill">🎯 Ziel <b id="goal">60</b></div>
+
+<div class="big" id="question">Start drücken 😊</div>
+
+<input id="answer" type="number" placeholder="Ergebnis" disabled>
+<br><br>
+<button id="checkBtn" disabled>Prüfen</button>
+<button id="skipBtn" class="secondary" disabled>Weiter</button>
+<br><br>
+<button id="startBtn">Start</button>
+<button id="resetBtn" class="danger">Neu</button>
+
+<div class="progress"><div id="bar"></div></div>
+<div id="message" class="msg" style="display:none"></div>
+</div>
+
+<!-- EINSTELLUNGEN -->
+<div class="card">
+<h3>Einstellungen</h3>
+
+<label>Name:
+<input id="name" placeholder="z.B. Lena">
+</label><br><br>
+
+<label>Modus:
+<select id="mode">
+<option value="mixed">Gemischt (1–10)</option>
+<option value="single">Eine Malfolge</option>
+<option value="range">Bereich</option>
+</select>
+</label><br><br>
+
+<div id="singleRow" style="display:none">
+Malfolge:
+<input id="single" type="number" min="1" max="10" value="5">
+</div>
+
+<div id="rangeRow" style="display:none">
+Von <input id="from" type="number" min="1" max="10" value="1">
+bis <input id="to" type="number" min="1" max="10" value="10">
+</div>
+
+<br>
+<label><input id="hard" type="checkbox"> Knifflig (Lücken)</label>
+</div>
+
+</div>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let level=1,points=0,streak=0,current=null,running=false;
+
+function goal(){return 60+(level-1)*30}
+function rand(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+
+function update(){
+$("level").textContent=level;
+$("points").textContent=points;
+$("streak").textContent=streak;
+$("goal").textContent=goal();
+$("bar").style.width=Math.min(points/goal()*100,100)+"%";
+}
+
+function table(){
+if($("mode").value==="mixed")return rand(1,10);
+if($("mode").value==="single")return +$("single").value;
+let f=+$("from").value,t=+$("to").value;
+if(f>t)[f,t]=[t,f];
+return rand(f,t);
+}
+
+function question(){
+let a=table(),b=rand(1,10),type="mul";
+if($("hard").checked && Math.random()<.4)
+type=Math.random()<.5?"ma":"mb";
+let txt,ans;
+if(type==="mul"){txt=`${a} · ${b} = ?`;ans=a*b}
+else if(type==="ma"){txt=`__ · ${b} = ${a*b}`;ans=a}
+else{txt=`${a} · __ = ${a*b}`;ans=b}
+current={a,b,ans,type};
+$("question").textContent=txt;
+$("answer").value="";
+}
+
+function correct(){
+streak++;
+points+=10+Math.min(streak*2,10);
+if(points>=goal()){points-=goal();level++}
+show("Richtig 🎉","ok");
+setTimeout(question,500);
+}
+
+function wrong(){
+streak=0;
+points=Math.max(0,points-3);
+show("Leider falsch 😕","bad");
+setTimeout(question,800);
+}
+
+function show(t,c){
+$("message").style.display="block";
+$("message").className="msg "+c;
+$("message").textContent=t;
+update();
+}
+
+$("checkBtn").onclick=()=>{
++$("answer").value===current.ans?correct():wrong()
+};
+$("skipBtn").onclick=wrong;
+
+$("startBtn").onclick=()=>{
+running=true;
+$("answer").disabled=false;
+$("checkBtn").disabled=false;
+$("skipBtn").disabled=false;
+$("startBtn").disabled=true;
+question();
+};
+
+$("resetBtn").onclick=()=>location.reload();
+
+$("mode").onchange=()=>{
+$("singleRow").style.display=$("mode").value==="single"?"block":"none";
+$("rangeRow").style.display=$("mode").value==="range"?"block":"none";
+};
+
+update();
+</script>
+</body>
+</html>
